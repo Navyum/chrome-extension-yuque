@@ -82,6 +82,8 @@ export const DEFAULT_SETTINGS = {
   skipEncryptedBookmarks: false, // 收藏中跳过加密文档/知识库
   markdownMode: 'local',         // 'local' = Lake HTML本地转换, 'api' = 官方导出API
   sheetMode: 'local',            // 'local' = 本地引擎, 'api' = 官方导出API（仅xlsx，仅有权限的文档）
+  exportMode: 'incremental',     // 'incremental' = 跳过未修改且本地仍存在的文档, 'full' = 全部重新下载
+  conflictAction: 'uniquify',    // 同名文件: 'uniquify' = 保留两份, 'overwrite' = 覆盖, 'skip' = 跳过已有
 };
 
 export const EXPORT_POLL_MAX = 3;
