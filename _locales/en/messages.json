@@ -237,5 +237,18 @@
   "conflictActionDesc": { "message": "What to do when a file with the same name already exists in the download folder. \"Skip existing\" never updates an existing file, even if the document was modified on Yuque, and only applies to files this extension downloaded that still exist; otherwise both copies are kept. Choose \"Overwrite\" to replace old files with modified content." },
   "conflictUniquify": { "message": "Keep both (auto rename)" },
   "conflictSkip": { "message": "Skip existing files" },
-  "conflictOverwrite": { "message": "Overwrite existing files" }
+  "conflictOverwrite": { "message": "Overwrite existing files" },
+  "historyButton": { "message": "Export history" },
+  "historyTitle": { "message": "Export history" },
+  "historyEmpty": { "message": "No export records yet" },
+  "historyBack": { "message": "Back to list" },
+  "historyLoadFailed": { "message": "Could not load export history" },
+  "historyCounts": { "message": "Succeeded $1, skipped unchanged $2, failed $3" },
+  "historyColTitle": { "message": "Document" },
+  "historyColStatus": { "message": "Status" },
+  "historyColPath": { "message": "Saved path" },
+  "historyStatusSuccess": { "message": "Succeeded" },
+  "historyStatusSkipped": { "message": "Skipped (unchanged)" },
+  "historyStatusFailed": { "message": "Failed" },
+  "historyStatusPending": { "message": "Not finished" }
 }

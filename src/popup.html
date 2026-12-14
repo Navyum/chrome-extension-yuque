@@ -15,6 +15,9 @@
         <img id="loginIcon" src="../assets/login.svg" alt="登录" class="btn-icon login-icon">
         <img id="loginAvatar" src="" alt="" class="login-avatar-img" style="display:none;">
       </button>
+      <button id="history-btn" class="top-right-btn" data-i18n-title="historyButton" title="导出历史">
+        <svg class="history-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </button>
       <button id="sponsor-btn" class="top-right-btn" data-i18n-title="sponsorSupport" title="赞助支持">
         <img src="../assets/sponsors.png" data-i18n-alt="sponsorAlt" alt="赞助" class="btn-icon sponsor-icon">
       </button>
@@ -188,6 +191,36 @@
         <button id="ratingDismissBtn" type="button" class="rating-text-btn" data-i18n="ratingDismiss">不再提醒</button>
         <span class="rating-sep">|</span>
         <button id="ratingLaterBtn" type="button" class="rating-text-btn" data-i18n="ratingLater">下次再说</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export history modal -->
+  <div id="historyModal" class="sponsor-modal history-modal" inert>
+    <div class="sponsor-modal-card history-modal-card" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <button id="historyModalClose" class="sponsor-modal-close" aria-label="关闭">&times;</button>
+      <div class="sponsor-modal-header">
+        <h3 id="historyTitle" data-i18n="historyTitle">导出历史</h3>
+      </div>
+      <div class="history-body">
+        <div id="historyListView">
+          <p id="historyEmpty" class="history-empty" style="display:none;"></p>
+          <ul id="historyList" class="history-list"></ul>
+        </div>
+        <div id="historyDetailView" style="display:none;">
+          <button id="historyBackBtn" type="button" class="history-back-btn" data-i18n="historyBack">返回</button>
+          <p id="historyDetailMeta" class="history-meta"></p>
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead><tr>
+                <th data-i18n="historyColTitle">文档</th>
+                <th data-i18n="historyColStatus">状态</th>
+                <th data-i18n="historyColPath">保存路径</th>
+              </tr></thead>
+              <tbody id="historyDetailBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>

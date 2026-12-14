@@ -82,11 +82,43 @@ export async function recordExportedDoc(file, path) {
   } catch {}
 }
 
-/** Append a finished export run to the batch history. */
+const MAX_TASK_RECORDS = 200;
+
+/** Append a finished export run to the batch history, keeping only the newest records. */
 export async function recordExportTask(task) {
   try {
     await runRequest('tasks', 'readwrite', store => store.put(task));
+    await pruneExportTasks(MAX_TASK_RECORDS);
   } catch {}
+}
+
+async function pruneExportTasks(limit) {
+  const tasks = await runRequest('tasks', 'readonly', store => store.getAll());
+  if (!Array.isArray(tasks) || tasks.length <= limit) return;
+  const oldest = [...tasks]
+    .sort((a, b) => (a.finishedAt || 0) - (b.finishedAt || 0))
+    .slice(0, tasks.length - limit);
+  await runRequest('tasks', 'readwrite', store => {
+    oldest.forEach(task => store.delete(task.id));
+    return null;
+  });
+}
+
+/**
+ * Batch summaries, newest first. File details are omitted to keep messages small;
+ * use getExportTask(id) to load them.
+ */
+export async function listExportTasks() {
+  const tasks = await runRequest('tasks', 'readonly', store => store.getAll());
+  return (Array.isArray(tasks) ? tasks : [])
+    .map(({ files, ...summary }) => summary)
+    .sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
+}
+
+/** One batch with its file details, or null when it does not exist. */
+export async function getExportTask(id) {
+  const task = await runRequest('tasks', 'readonly', store => store.get(id));
+  return task || null;
 }
 
 function getFileRecord(path) {

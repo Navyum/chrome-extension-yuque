@@ -237,5 +237,18 @@
   "conflictActionDesc": { "message": "下载目录中已有同名文件时的处理方式。「跳过已有文件」不会更新已存在的文件（包括语雀上已修改的文档），且仅对本扩展下载过且仍存在的文件生效，无法确认时按保留两份处理；需要用修改后的内容替换旧文件时请选「覆盖」。" },
   "conflictUniquify": { "message": "保留两份（自动重命名）" },
   "conflictSkip": { "message": "跳过已有文件" },
-  "conflictOverwrite": { "message": "覆盖已有文件" }
+  "conflictOverwrite": { "message": "覆盖已有文件" },
+  "historyButton": { "message": "导出历史" },
+  "historyTitle": { "message": "导出历史" },
+  "historyEmpty": { "message": "暂无导出记录" },
+  "historyBack": { "message": "返回列表" },
+  "historyLoadFailed": { "message": "读取导出历史失败" },
+  "historyCounts": { "message": "成功 $1，跳过未修改 $2，失败 $3" },
+  "historyColTitle": { "message": "文档" },
+  "historyColStatus": { "message": "状态" },
+  "historyColPath": { "message": "保存路径" },
+  "historyStatusSuccess": { "message": "成功" },
+  "historyStatusSkipped": { "message": "跳过未修改" },
+  "historyStatusFailed": { "message": "失败" },
+  "historyStatusPending": { "message": "未完成" }
 }

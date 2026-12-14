@@ -5,7 +5,7 @@ import { lakeToMarkdown } from './lake-converter.js';
 import { convertLakeSheet } from './sheet-converter.js';
 import { convertBoardToSvg, convertBoardToMermaid, convertBoardToECharts } from './board-converter.js';
 import { saveBlobToDisk, saveContentToDisk, downloadUrlToDisk, normalizeDownloadPath } from './downloads.js';
-import { isDocUnchanged, recordExportedDoc, recordExportTask } from './export-history.js';
+import { isDocUnchanged, recordExportedDoc, recordExportTask, listExportTasks, getExportTask } from './export-history.js';
 import { delay, sanitizePathComponent, sanitizePathSegments, guessImageExt } from './utils.js';
 import { refreshAbortController, abortActiveTasks } from './task-controller.js';
 import { EXPORT_FORMATS, DEFAULT_SETTINGS, DOC_TYPES, DOC_TYPE_EXPORT_OPTIONS, SMART_EXPORT_KEY, BOOKMARKS_VIRTUAL_BOOK_ID, BOOKMARKS_VIRTUAL_BOOK_NAME, BOOKMARKS_LOOSE_DOCS_FOLDER, SUPPORTED_DOC_TYPES } from './constants.js';
@@ -93,6 +93,12 @@ async function dispatchRuntimeMessage(message, sender, sendResponse) {
         return;
       case 'getUiState':
         sendResponse({ success: true, data: exportState });
+        return;
+      case 'getExportHistory':
+        sendResponse({ success: true, data: await listExportTasks() });
+        return;
+      case 'getExportTask':
+        sendResponse({ success: true, data: await getExportTask(message.data?.id) });
         return;
       case 'retryFailedFiles':
         await handleRetryFailedFiles(sendResponse);
@@ -834,6 +840,15 @@ async function exportFiles(runToken) {
       skipped: skippedCount,
       failed: failedCount,
       bookNames: [...new Set(exportState.fileList.map(f => f.bookName).filter(Boolean))],
+      files: exportState.fileList.map(f => ({
+        title: f.title || '',
+        bookName: f.bookName || '',
+        folderPath: f.folderPath || '',
+        status: f.status,
+        skipped: Boolean(f.skipped),
+        localPath: f.localPath || '',
+        duration: f.duration || null,
+      })),
     });
 
     // Notify about encrypted items that need password
