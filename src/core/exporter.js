@@ -4,7 +4,8 @@ import { checkAuth, fetchAllBooks, fetchBookDocs, buildDocListFromApiDocs, expor
 import { lakeToMarkdown } from './lake-converter.js';
 import { convertLakeSheet } from './sheet-converter.js';
 import { convertBoardToSvg, convertBoardToMermaid, convertBoardToECharts } from './board-converter.js';
-import { saveBlobToDisk, saveContentToDisk, downloadUrlToDisk } from './downloads.js';
+import { saveBlobToDisk, saveContentToDisk, downloadUrlToDisk, normalizeDownloadPath } from './downloads.js';
+import { isDocUnchanged, recordExportedDoc, recordExportTask, listExportTasks, getExportTask } from './export-history.js';
 import { delay, sanitizePathComponent, sanitizePathSegments, guessImageExt } from './utils.js';
 import { refreshAbortController, abortActiveTasks } from './task-controller.js';
 import { EXPORT_FORMATS, DEFAULT_SETTINGS, DOC_TYPES, DOC_TYPE_EXPORT_OPTIONS, SMART_EXPORT_KEY, BOOKMARKS_VIRTUAL_BOOK_ID, BOOKMARKS_VIRTUAL_BOOK_NAME, BOOKMARKS_LOOSE_DOCS_FOLDER, SUPPORTED_DOC_TYPES } from './constants.js';
@@ -92,6 +93,12 @@ async function dispatchRuntimeMessage(message, sender, sendResponse) {
         return;
       case 'getUiState':
         sendResponse({ success: true, data: exportState });
+        return;
+      case 'getExportHistory':
+        sendResponse({ success: true, data: await listExportTasks() });
+        return;
+      case 'getExportTask':
+        sendResponse({ success: true, data: await getExportTask(message.data?.id) });
         return;
       case 'retryFailedFiles':
         await handleRetryFailedFiles(sendResponse);
@@ -395,7 +402,7 @@ async function handleStartExport(data, sendResponse) {
       'subfolder', 'requestInterval',
       'downloadImages', 'imageConcurrency',
       'docExportFormat', 'sheetExportFormat', 'boardExportFormat', 'tableExportFormat',
-      'markdownMode', 'sheetMode'
+      'markdownMode', 'sheetMode', 'exportMode', 'conflictAction'
     ]);
 
     exportState.isExporting = true;
@@ -412,12 +419,19 @@ async function handleStartExport(data, sendResponse) {
     exportState.tableExportFormat = settings.tableExportFormat || DEFAULT_SETTINGS.tableExportFormat;
     exportState.markdownMode = settings.markdownMode || DEFAULT_SETTINGS.markdownMode;
     exportState.sheetMode = settings.sheetMode || DEFAULT_SETTINGS.sheetMode;
+    exportState.conflictAction = settings.conflictAction || DEFAULT_SETTINGS.conflictAction;
+    exportState.exportMode = data?.exportMode || settings.exportMode || DEFAULT_SETTINGS.exportMode;
+    exportState.taskStartedAt = Date.now();
+    sendLog(exportState.exportMode === 'full'
+      ? '导出模式: 全量导出（重新下载全部选中文档）'
+      : '导出模式: 增量导出（跳过已导出且未修改、本地仍存在的文档）');
     // Keep existing logs (file info phase logs) instead of clearing
     // exportState.logs = [];
 
     exportState.fileList.forEach(file => {
       if (file.status !== 'success') {
         file.status = 'pending';
+        file.skipped = false;
         resetRetryMetadata(file);
       }
     });
@@ -452,7 +466,7 @@ async function handleRetryFailedFiles(sendResponse) {
     const settings = await chrome.storage.local.get([
       'subfolder', 'exportType', 'requestInterval', 'downloadImages', 'imageConcurrency',
       'docExportFormat', 'sheetExportFormat', 'boardExportFormat', 'tableExportFormat',
-      'markdownMode', 'sheetMode'
+      'markdownMode', 'sheetMode', 'exportMode', 'conflictAction'
     ]);
 
     exportState.fileList.forEach(file => {
@@ -474,6 +488,7 @@ async function handleRetryFailedFiles(sendResponse) {
     exportState.tableExportFormat = settings.tableExportFormat || DEFAULT_SETTINGS.tableExportFormat;
     exportState.markdownMode = settings.markdownMode || DEFAULT_SETTINGS.markdownMode;
     exportState.sheetMode = settings.sheetMode || DEFAULT_SETTINGS.sheetMode;
+    exportState.conflictAction = settings.conflictAction || DEFAULT_SETTINGS.conflictAction;
     // Keep existing logs for retry context
 
     refreshAbortController();
@@ -517,7 +532,7 @@ async function handleReExportFile(data, sendResponse) {
     const settings = await chrome.storage.local.get([
       'subfolder', 'requestInterval', 'downloadImages', 'imageConcurrency',
       'docExportFormat', 'sheetExportFormat', 'boardExportFormat', 'tableExportFormat',
-      'markdownMode', 'sheetMode'
+      'markdownMode', 'sheetMode', 'exportMode', 'conflictAction'
     ]);
 
     exportState.subfolder = settings.subfolder ?? DEFAULT_SETTINGS.subfolder;
@@ -530,6 +545,7 @@ async function handleReExportFile(data, sendResponse) {
     exportState.tableExportFormat = settings.tableExportFormat || DEFAULT_SETTINGS.tableExportFormat;
     exportState.markdownMode = settings.markdownMode || DEFAULT_SETTINGS.markdownMode;
     exportState.sheetMode = settings.sheetMode || DEFAULT_SETTINGS.sheetMode;
+    exportState.conflictAction = settings.conflictAction || DEFAULT_SETTINGS.conflictAction;
 
     refreshAbortController();
     resetThrottle();
@@ -580,9 +596,11 @@ async function handleReExportFile(data, sendResponse) {
     }
 
     file.status = 'success';
+    file.skipped = false;
     file.localPath = buildFilePath(file, format.extension);
     file.endTime = Date.now();
     file.duration = file.endTime - file.startTime;
+    await recordExportedDoc(file, normalizeDownloadPath(file.localPath));
     await saveStateSafely();
     sendResponse({ success: true, title: file.title });
   } catch (error) {
@@ -633,6 +651,23 @@ async function exportFiles(runToken) {
         exportState.currentFileIndex = Math.min(i + 1, totalCount);
         i = findNextRunnableIndex(exportState.currentFileIndex);
         continue;
+      }
+
+      if (exportState.exportMode !== 'full') {
+        const plannedFormat = EXPORT_FORMATS[getPerTypeFormat(file.docType || DOC_TYPES.DOC)];
+        const plannedPath = plannedFormat ? buildFilePath(file, plannedFormat.extension) : '';
+        if (plannedPath && await isDocUnchanged(file, normalizeDownloadPath(plannedPath))) {
+          if (!isCurrentRun(runToken)) return;
+          file.status = 'success';
+          file.skipped = true;
+          file.localPath = plannedPath;
+          sendLog('(进度 ' + (i + 1) + '/' + totalCount + ') 跳过未修改: ' + file.title);
+          sendProgress();
+          exportState.currentFileIndex = Math.min(i + 1, totalCount);
+          await saveStateSafely();
+          i = findNextRunnableIndex(exportState.currentFileIndex);
+          continue;
+        }
       }
 
       file.status = 'in_progress';
@@ -728,9 +763,11 @@ async function exportFiles(runToken) {
           if (!isCurrentRun(runToken)) return;
           resetRetryMetadata(file);
           file.status = 'success';
+          file.skipped = false;
           file.localPath = buildFilePath(file, format.extension);
           file.endTime = Date.now();
           file.duration = file.endTime - file.startTime;
+          await recordExportedDoc(file, normalizeDownloadPath(file.localPath));
           sendLog('导出完成: ' + file.title + ' (耗时 ' + (file.duration / 1000).toFixed(2) + 's)');
           sendProgress();
 
@@ -790,8 +827,29 @@ async function exportFiles(runToken) {
 
     const failedCount = exportState.fileList.filter(f => f.status === 'failed').length;
     const successCount = exportState.fileList.filter(f => f.status === 'success').length;
+    const skippedCount = exportState.fileList.filter(f => f.status === 'success' && f.skipped).length;
 
-    sendLog('导出完成！成功: ' + successCount + ', 失败: ' + failedCount);
+    sendLog('导出完成！成功: ' + successCount + (skippedCount ? '（其中跳过未修改 ' + skippedCount + '）' : '') + ', 失败: ' + failedCount);
+    await recordExportTask({
+      id: (exportState.taskStartedAt || Date.now()) + '-' + Math.random().toString(36).slice(2, 8),
+      startedAt: exportState.taskStartedAt || null,
+      finishedAt: Date.now(),
+      mode: exportState.exportMode || DEFAULT_SETTINGS.exportMode,
+      total: exportState.fileList.length,
+      success: successCount - skippedCount,
+      skipped: skippedCount,
+      failed: failedCount,
+      bookNames: [...new Set(exportState.fileList.map(f => f.bookName).filter(Boolean))],
+      files: exportState.fileList.map(f => ({
+        title: f.title || '',
+        bookName: f.bookName || '',
+        folderPath: f.folderPath || '',
+        status: f.status,
+        skipped: Boolean(f.skipped),
+        localPath: f.localPath || '',
+        duration: f.duration || null,
+      })),
+    });
 
     // Notify about encrypted items that need password
     const encryptedItems = exportState.encryptedItems || [];

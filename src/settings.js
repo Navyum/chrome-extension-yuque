@@ -4,7 +4,8 @@ const SETTINGS_KEYS = [
   'subfolder', 'requestInterval',
   'downloadImages', 'imageConcurrency',
   'docExportFormat', 'sheetExportFormat', 'tableExportFormat', 'boardExportFormat',
-  'showBubble', 'skipEncryptedBookmarks', 'markdownMode', 'sheetMode'
+  'showBubble', 'skipEncryptedBookmarks', 'markdownMode', 'sheetMode',
+  'exportMode', 'conflictAction'
 ];
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -41,6 +42,8 @@ async function loadSettings() {
   setChecked('skipEncryptedBookmarks', data.skipEncryptedBookmarks === true);
   setVal('markdownMode', data.markdownMode || 'local');
   setVal('sheetMode', data.sheetMode || 'local');
+  setVal('exportMode', data.exportMode || 'incremental');
+  setVal('conflictAction', data.conflictAction || 'uniquify');
 }
 
 function bindNavigation() {
@@ -83,6 +86,8 @@ async function saveAllSettings() {
     skipEncryptedBookmarks: getChecked('skipEncryptedBookmarks'),
     markdownMode: getVal('markdownMode') || 'local',
     sheetMode: getVal('sheetMode') || 'local',
+    exportMode: getVal('exportMode') || 'incremental',
+    conflictAction: getVal('conflictAction') || 'uniquify',
   };
 
   await chrome.storage.local.set(settings);

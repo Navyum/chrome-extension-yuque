@@ -11,6 +11,7 @@ import {
 import { initSponsorInteractions } from './ui/sponsor.js';
 import { initRatingModal } from './ui/rating.js';
 import { initRuntimeMessaging } from './ui/messaging.js';
+import { initHistory } from './ui/history.js';
 import { applyI18n } from './ui/i18n.js';
 
 let selectedExportType = 'smart';
@@ -25,6 +26,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initExportTypeDropdown();
   initSponsorInteractions();
   initRatingModal();
+  initHistory();
   initRuntimeMessaging();
 
   handleCheckAuth(hasRestoredBooks);

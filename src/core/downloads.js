@@ -1,5 +1,6 @@
 import { exportState } from './state.js';
 import { sanitizePathComponent, sanitizePathSegments } from './utils.js';
+import { recordDownloadedFile, hasExistingDownload } from './export-history.js';
 
 const pendingDownloadUrlMap = new Map();
 const downloadFilenameOverrides = new Map();
@@ -7,6 +8,21 @@ const activeDownloadTargets = new Map();
 const activeDownloadWaiters = new Map();
 let hooksInitialized = false;
 const DOWNLOAD_WAIT_TIMEOUT = 5 * 60 * 1000;
+const CONFLICT_ACTIONS = new Set(['uniquify', 'overwrite', 'skip']);
+
+/**
+ * Conflict strategy chosen in settings: 'uniquify' (keep both), 'overwrite', or 'skip'.
+ * chrome.downloads has no native skip, so 'skip' is resolved before downloading
+ * (see download()) and falls back to 'uniquify' when an existing file cannot be confirmed.
+ */
+function getConflictStrategy() {
+  const value = exportState.conflictAction;
+  return CONFLICT_ACTIONS.has(value) ? value : 'uniquify';
+}
+
+function getChromeConflictAction() {
+  return getConflictStrategy() === 'overwrite' ? 'overwrite' : 'uniquify';
+}
 
 function enqueuePendingDownload(url, filename) {
   const queue = pendingDownloadUrlMap.get(url) || [];
@@ -42,7 +58,7 @@ function handleDownloadFilename(downloadItem, suggest) {
   const targetPath = downloadFilenameOverrides.get(downloadItem.id);
   if (targetPath) {
     downloadFilenameOverrides.delete(downloadItem.id);
-    suggest({ filename: targetPath, conflictAction: 'uniquify' });
+    suggest({ filename: targetPath, conflictAction: getChromeConflictAction() });
     return;
   }
   suggest();
@@ -106,8 +122,13 @@ export async function downloadUrlToDisk(url, relativePath) {
   return relativePath;
 }
 
-function download(url, filename) {
+async function download(url, filename) {
   const normalizedFilename = normalizeRelativePath(filename);
+
+  if (getConflictStrategy() === 'skip' && await hasExistingDownload(normalizedFilename)) {
+    return;
+  }
+
   enqueuePendingDownload(url, normalizedFilename);
 
   return new Promise((resolve, reject) => {
@@ -128,7 +149,7 @@ function download(url, filename) {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        resolve();
+        recordDownloadedFile(normalizedFilename, downloadId).finally(() => resolve());
       },
       reject: (error) => {
         if (settled) return;
@@ -142,7 +163,7 @@ function download(url, filename) {
       url,
       filename: normalizedFilename,
       saveAs: false,
-      conflictAction: 'uniquify'
+      conflictAction: getChromeConflictAction()
     }, (id) => {
       if (chrome.runtime.lastError) {
         clearTimeout(timer);
@@ -215,6 +236,10 @@ function buildRelativeDownloadPath(file, extension) {
 
   segments.push(baseName);
   return segments.filter(Boolean).join('/');
+}
+
+export function normalizeDownloadPath(path = '') {
+  return normalizeRelativePath(path);
 }
 
 function normalizeRelativePath(path = '') {
