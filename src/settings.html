@@ -149,6 +149,41 @@
         </div>
 
         <div class="form-card">
+          <h4 class="card-title"><svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="cardIncremental">增量导出与去重</span></h4>
+          <div class="setting-item">
+            <label><svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="exportModeLabel">导出模式</span></label>
+            <p class="setting-desc" data-i18n="exportModeDesc">增量导出会跳过此前已导出、之后未修改、且本地文件仍存在的文档，只下载新增、修改、失败或本地丢失的文档。本地文件是否存在依据浏览器下载记录判断，清空下载记录后会视为丢失并重新下载。</p>
+            <div class="icon-select" data-for="exportMode">
+              <input type="hidden" id="exportMode">
+              <div class="icon-select-trigger">
+                <span class="icon-select-display"></span>
+                <svg class="icon-select-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
+              <div class="icon-select-dropdown">
+                <div class="icon-select-option" data-value="incremental"><span data-i18n="exportModeIncremental">增量导出（推荐）</span></div>
+                <div class="icon-select-option" data-value="full"><span data-i18n="exportModeFull">全量导出</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="setting-item">
+            <label><svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span data-i18n="conflictActionLabel">同名文件处理</span></label>
+            <p class="setting-desc" data-i18n="conflictActionDesc">下载目录中已有同名文件时的处理方式。「跳过已有文件」不会更新已存在的文件（包括语雀上已修改的文档），且仅对本扩展下载过且仍存在的文件生效，无法确认时按保留两份处理；需要用修改后的内容替换旧文件时请选「覆盖」。</p>
+            <div class="icon-select" data-for="conflictAction">
+              <input type="hidden" id="conflictAction">
+              <div class="icon-select-trigger">
+                <span class="icon-select-display"></span>
+                <svg class="icon-select-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
+              <div class="icon-select-dropdown">
+                <div class="icon-select-option" data-value="uniquify"><span data-i18n="conflictUniquify">保留两份（自动重命名）</span></div>
+                <div class="icon-select-option" data-value="skip"><span data-i18n="conflictSkip">跳过已有文件</span></div>
+                <div class="icon-select-option" data-value="overwrite"><span data-i18n="conflictOverwrite">覆盖已有文件</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-card">
           <h4 class="card-title"><svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><polyline points="8 12 12 16 16 12"/></svg><span data-i18n="cardQuickExport">快捷导出</span></h4>
           <div class="setting-item">
             <label class="toggle-label">
